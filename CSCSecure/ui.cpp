@@ -1040,12 +1040,12 @@ void ResizeToFitControls(HWND hwnd) {
     int sidebarStartY = 20;
     int btnHeight = 42;
     int spacing = 12;
-    int numSidebarButtons = 7;
+    int numTopSidebarButtons = 8; // SecureAll, Inventory, Credentials, WinUpdate, WinFeatures, Office2024, LargeFiles, EventLogs
 
     int sidebarContentHeight = sidebarStartY
-        + (numSidebarButtons * (btnHeight + spacing))
+        + (numTopSidebarButtons * (btnHeight + spacing))
         + spacing
-        + btnHeight /* Restart Button height */ + 20 /* bottom margin */ + bottomPadding;
+        + (2 * btnHeight + spacing) /* Check for Updates + Restart */ + 20 /* bottom margin */ + bottomPadding;
 
     // Use the maximum required height between the main list and sidebar
     int clientHeight = (controlsHeight > sidebarContentHeight) ? controlsHeight : sidebarContentHeight;

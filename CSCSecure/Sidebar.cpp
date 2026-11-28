@@ -20,6 +20,8 @@
 #include <shellapi.h>
 #include "ConfirmDialog.h"
 #include "office2024.h"
+#include "LargeFileScanner.h"
+#include "EventLogManager.h"
 #include <string>
 
 // Control & Menu IDs
@@ -31,6 +33,8 @@
 #define ID_SIDEBAR_IPINFO   3011
 #define IDM_WIN_FEATURES    3012
 #define IDM_OFFICE2024      3014
+#define IDM_LARGE_FILES     3017
+#define IDM_EVENT_LOGS      3018
 
 // (Credentials button opens available drives in Explorer tabs)
 
@@ -39,6 +43,8 @@ static HWND g_hBtnCredentials = NULL;
 static HWND g_hBtnUpdate = NULL;
 static HWND g_hBtnWinFeatures = NULL;
 static HWND g_hBtnOffice2024 = NULL;
+static HWND g_hBtnLargeFiles = NULL;
+static HWND g_hBtnEventLogs = NULL;
 static HWND g_hBtnCheckUpdates = NULL;
 static HWND g_hBtnRestart = NULL;
 
@@ -108,6 +114,14 @@ bool HandleSidebarCommand(HWND hwnd, int wmId) {
 
     case IDM_OFFICE2024:
         RunOffice2024InstallAction(hwnd);
+        return true;
+
+    case IDM_LARGE_FILES:
+        ShowLargeFileScannerDialog(hwnd);
+        return true;
+
+    case IDM_EVENT_LOGS:
+        ShowEventLogManagerDialog(hwnd);
         return true;
 
     case ID_BTN_CHECK_UPDATES:
@@ -187,6 +201,14 @@ void CreateSidebarControls(HWND hwndParent) {
         sidebarX, sidebarStartY + (btnHeight + spacing) * 5, btnWidth, btnHeight, hwndParent, (HMENU)(UINT_PTR)IDM_OFFICE2024, NULL, NULL);
     SetWindowSubclass(g_hBtnOffice2024, SidebarBtnSubclassProc, 1, 0);
 
+    g_hBtnLargeFiles = CreateWindowA("BUTTON", "Large Files", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW,
+        sidebarX, sidebarStartY + (btnHeight + spacing) * 6, btnWidth, btnHeight, hwndParent, (HMENU)(UINT_PTR)IDM_LARGE_FILES, NULL, NULL);
+    SetWindowSubclass(g_hBtnLargeFiles, SidebarBtnSubclassProc, 1, 0);
+
+    g_hBtnEventLogs = CreateWindowA("BUTTON", "Event Log Setup", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW,
+        sidebarX, sidebarStartY + (btnHeight + spacing) * 7, btnWidth, btnHeight, hwndParent, (HMENU)(UINT_PTR)IDM_EVENT_LOGS, NULL, NULL);
+    SetWindowSubclass(g_hBtnEventLogs, SidebarBtnSubclassProc, 1, 0);
+
     g_hBtnCheckUpdates = CreateWindowA("BUTTON", "Check for Updates", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW,
         sidebarX, 0, btnWidth, btnHeight, hwndParent, (HMENU)(UINT_PTR)ID_BTN_CHECK_UPDATES, NULL, NULL);
     SetWindowSubclass(g_hBtnCheckUpdates, SidebarBtnSubclassProc, 1, 0);
@@ -214,6 +236,8 @@ void LayoutSidebarControls(HWND hwndParent) {
     if (g_hBtnUpdate) MoveWindow(g_hBtnUpdate, sidebarX, sidebarStartY + (btnHeight + spacing) * 3, btnWidth, btnHeight, TRUE);
     if (g_hBtnWinFeatures) MoveWindow(g_hBtnWinFeatures, sidebarX, sidebarStartY + (btnHeight + spacing) * 4, btnWidth, btnHeight, TRUE);
     if (g_hBtnOffice2024) MoveWindow(g_hBtnOffice2024, sidebarX, sidebarStartY + (btnHeight + spacing) * 5, btnWidth, btnHeight, TRUE);
+    if (g_hBtnLargeFiles) MoveWindow(g_hBtnLargeFiles, sidebarX, sidebarStartY + (btnHeight + spacing) * 6, btnWidth, btnHeight, TRUE);
+    if (g_hBtnEventLogs) MoveWindow(g_hBtnEventLogs, sidebarX, sidebarStartY + (btnHeight + spacing) * 7, btnWidth, btnHeight, TRUE);
 
     int bottomMargin = 20;
     int restartY = rcClient.bottom - btnHeight - bottomMargin;
@@ -229,6 +253,8 @@ bool IsSidebarButton(UINT ctlId) {
         ctlId == IDM_WINUPDATE ||
         ctlId == IDM_WIN_FEATURES ||
         ctlId == IDM_OFFICE2024 ||
+        ctlId == IDM_LARGE_FILES ||
+        ctlId == IDM_EVENT_LOGS ||
         ctlId == ID_BTN_CHECK_UPDATES ||
         ctlId == ID_BTN_RESTART);
 }
@@ -314,6 +340,8 @@ void DrawSidebarButton(LPDRAWITEMSTRUCT pdis) {
     else if (ctlId == IDM_WINUPDATE) icon = L'\xE895';
     else if (ctlId == IDM_WIN_FEATURES) icon = L'\xE71D';
     else if (ctlId == IDM_OFFICE2024) icon = L'\xE74C';
+    else if (ctlId == IDM_LARGE_FILES) icon = L'\xE7B8';   // Hard Drive
+    else if (ctlId == IDM_EVENT_LOGS) icon = L'\xE9F9';    // Event/Report icon
     else if (ctlId == ID_SIDEBAR_IPINFO) icon = L'\xE839';
     else if (ctlId == ID_BTN_CHECK_UPDATES) icon = L'\xE896';
     else if (ctlId == ID_BTN_RESTART) icon = L'\xE7E8';

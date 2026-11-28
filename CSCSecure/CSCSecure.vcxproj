@@ -192,6 +192,8 @@
     <ClInclude Include="WifiAdapter.h" />
     <ClInclude Include="WinRARUtils.h" />
     <ClInclude Include="AppUpdate.h" />
+    <ClInclude Include="LargeFileScanner.h" />
+    <ClInclude Include="EventLogManager.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="office2024.cpp" />
@@ -220,6 +222,8 @@
     <ClCompile Include="WifiAdapter.cpp" />
     <ClCompile Include="WinRARUtils.cpp" />
     <ClCompile Include="AppUpdate.cpp" />
+    <ClCompile Include="LargeFileScanner.cpp" />
+    <ClCompile Include="EventLogManager.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="CSCsecure.rc" />
