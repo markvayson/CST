@@ -1,6 +1,6 @@
 //{{NO_DEPENDENCIES}}
 // Microsoft Visual C++ generated include file.
-// Used by Comtech Tools.rc
+// Used by CSCsecure.rc
 //
 #define IDC_MYICON                      2
 #define IDD_COMTECHTOOLS_DIALOG         102
