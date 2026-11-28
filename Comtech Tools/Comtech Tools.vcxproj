@@ -171,7 +171,6 @@
     <ClInclude Include="IISCrypto.h" />
     <ClInclude Include="WindowsVersion.h" />
     <ClInclude Include="Inventory.h" />
-    <ClInclude Include="maintenance.h" />
     <ClInclude Include="LocalAccounts.h" />
     <ClInclude Include="Logger.h" />
     <ClInclude Include="MsOfficeUtils.h" />
@@ -204,7 +203,6 @@
     <ClCompile Include="IISCrypto.cpp" />
     <ClCompile Include="WindowsVersion.cpp" />
     <ClCompile Include="Inventory.cpp" />
-    <ClCompile Include="maintenance.cpp" />
     <ClCompile Include="LocalAccounts.cpp" />
     <ClCompile Include="Logger.cpp" />
     <ClCompile Include="MsOfficeUtils.cpp" />

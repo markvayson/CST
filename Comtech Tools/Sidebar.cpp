@@ -15,7 +15,6 @@
 #include "Resource.h"
 #include "Theme.h"
 #include "Inventory.h"
-#include "maintenance.h"
 #include "AppUpdate.h"
 #include <commctrl.h>
 #include <shellapi.h>
@@ -32,7 +31,6 @@
 #define ID_SIDEBAR_IPINFO   3011
 #define IDM_WIN_FEATURES    3012
 #define IDM_OFFICE2024      3014
-#define IDM_MAINTENANCE     3015
 
 // (Credentials button opens available drives in Explorer tabs)
 
@@ -41,7 +39,6 @@ static HWND g_hBtnCredentials = NULL;
 static HWND g_hBtnUpdate = NULL;
 static HWND g_hBtnWinFeatures = NULL;
 static HWND g_hBtnOffice2024 = NULL;
-static HWND g_hBtnMaintenance = NULL;
 static HWND g_hBtnCheckUpdates = NULL;
 static HWND g_hBtnRestart = NULL;
 
@@ -92,10 +89,6 @@ bool HandleSidebarCommand(HWND hwnd, int wmId) {
     case IDM_INVENTORY:
         // Triggers the dual-input dialog and launches InventoryThreadProc
         RunInventoryCollection(hwnd);
-        return true;
-
-    case IDM_MAINTENANCE:
-        RunMaintenance(hwnd);
         return true;
 
     case ID_SIDEBAR_IPINFO:
@@ -194,10 +187,6 @@ void CreateSidebarControls(HWND hwndParent) {
         sidebarX, sidebarStartY + (btnHeight + spacing) * 5, btnWidth, btnHeight, hwndParent, (HMENU)(UINT_PTR)IDM_OFFICE2024, NULL, NULL);
     SetWindowSubclass(g_hBtnOffice2024, SidebarBtnSubclassProc, 1, 0);
 
-    g_hBtnMaintenance = CreateWindowA("BUTTON", "Maintenance", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW,
-        sidebarX, sidebarStartY + (btnHeight + spacing) * 6, btnWidth, btnHeight, hwndParent, (HMENU)(UINT_PTR)IDM_MAINTENANCE, NULL, NULL);
-    SetWindowSubclass(g_hBtnMaintenance, SidebarBtnSubclassProc, 1, 0);
-
     g_hBtnCheckUpdates = CreateWindowA("BUTTON", "Check for Updates", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW,
         sidebarX, 0, btnWidth, btnHeight, hwndParent, (HMENU)(UINT_PTR)ID_BTN_CHECK_UPDATES, NULL, NULL);
     SetWindowSubclass(g_hBtnCheckUpdates, SidebarBtnSubclassProc, 1, 0);
@@ -225,7 +214,6 @@ void LayoutSidebarControls(HWND hwndParent) {
     if (g_hBtnUpdate) MoveWindow(g_hBtnUpdate, sidebarX, sidebarStartY + (btnHeight + spacing) * 3, btnWidth, btnHeight, TRUE);
     if (g_hBtnWinFeatures) MoveWindow(g_hBtnWinFeatures, sidebarX, sidebarStartY + (btnHeight + spacing) * 4, btnWidth, btnHeight, TRUE);
     if (g_hBtnOffice2024) MoveWindow(g_hBtnOffice2024, sidebarX, sidebarStartY + (btnHeight + spacing) * 5, btnWidth, btnHeight, TRUE);
-    if (g_hBtnMaintenance) MoveWindow(g_hBtnMaintenance, sidebarX, sidebarStartY + (btnHeight + spacing) * 6, btnWidth, btnHeight, TRUE);
 
     int bottomMargin = 20;
     int restartY = rcClient.bottom - btnHeight - bottomMargin;
@@ -241,7 +229,6 @@ bool IsSidebarButton(UINT ctlId) {
         ctlId == IDM_WINUPDATE ||
         ctlId == IDM_WIN_FEATURES ||
         ctlId == IDM_OFFICE2024 ||
-        ctlId == IDM_MAINTENANCE ||
         ctlId == ID_BTN_CHECK_UPDATES ||
         ctlId == ID_BTN_RESTART);
 }
@@ -327,7 +314,6 @@ void DrawSidebarButton(LPDRAWITEMSTRUCT pdis) {
     else if (ctlId == IDM_WINUPDATE) icon = L'\xE895';
     else if (ctlId == IDM_WIN_FEATURES) icon = L'\xE71D';
     else if (ctlId == IDM_OFFICE2024) icon = L'\xE74C';
-    else if (ctlId == IDM_MAINTENANCE) icon = L'\xE90F';
     else if (ctlId == ID_SIDEBAR_IPINFO) icon = L'\xE839';
     else if (ctlId == ID_BTN_CHECK_UPDATES) icon = L'\xE896';
     else if (ctlId == ID_BTN_RESTART) icon = L'\xE7E8';
