@@ -390,6 +390,80 @@ struct VersionNote {
     std::string notes;
 };
 
+std::string NormalizeReleaseNotesForDisplay(const std::string& notes, const std::string& version) {
+    std::string s = notes;
+    // Normalize newlines
+    std::string normalized;
+    normalized.reserve(s.size());
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (s[i] == '\r') {
+            if (i + 1 < s.size() && s[i + 1] == '\n') ++i;
+            normalized += '\n';
+        } else {
+            normalized += s[i];
+        }
+    }
+
+    std::vector<std::string> lines;
+    std::string cur;
+    for (size_t i = 0; i <= normalized.size(); ++i) {
+        if (i == normalized.size() || normalized[i] == '\n') {
+            lines.push_back(cur);
+            cur.clear();
+        } else {
+            cur += normalized[i];
+        }
+    }
+
+    std::string out;
+    auto trimLine = [](std::string t) {
+        size_t a = 0; while (a < t.size() && (unsigned char)t[a] <= ' ') ++a;
+        size_t b = t.size(); while (b > a && (unsigned char)t[b - 1] <= ' ') --b;
+        return t.substr(a, b - a);
+    };
+    auto stripMd = [&](std::string line) {
+        // headings
+        size_t i = 0;
+        while (i < line.size() && line[i] == '#') ++i;
+        if (i > 0 && i < line.size() && line[i] == ' ') line = trimLine(line.substr(i + 1));
+        // bold/italic markers
+        std::string r;
+        for (size_t j = 0; j < line.size(); ++j) {
+            if (line[j] == '*' && j + 1 < line.size() && line[j + 1] == '*') { j++; continue; }
+            if (line[j] == '`') continue;
+            r += line[j];
+        }
+        return r;
+    };
+
+    std::string verNoV = version;
+    if (!verNoV.empty() && (verNoV[0] == 'v' || verNoV[0] == 'V')) verNoV = verNoV.substr(1);
+
+    bool lastBlank = true;
+    for (std::string line : lines) {
+        std::string t = trimLine(line);
+        std::string stripped = trimLine(stripMd(t));
+        std::string lower = ToLowerAscii(stripped);
+        if (lower == "what's new in " + ToLowerAscii(version) ||
+            lower == "what's new in v" + ToLowerAscii(verNoV) ||
+            lower == "whats new in " + ToLowerAscii(version) ||
+            lower == ToLowerAscii(version) ||
+            lower == "v" + ToLowerAscii(verNoV)) {
+            continue;
+        }
+        if (stripped.empty()) {
+            if (!lastBlank && !out.empty()) { out += "\r\n"; lastBlank = true; }
+            continue;
+        }
+        if (!out.empty()) out += "\r\n";
+        out += stripped;
+        lastBlank = false;
+    }
+    // trim trailing blank lines
+    while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
+    return out;
+}
+
 std::vector<VersionNote> CollectCumulativeNotes(const std::string& versionsObj, const std::string& currentVersion, const std::string& latestVersion) {
     std::vector<VersionNote> result;
     if (versionsObj.empty()) return result;
@@ -478,7 +552,7 @@ AppUpdateInfo* CheckForUpdateInternal(bool manual) {
     std::ostringstream ns;
     for (size_t i = 0; i < notes.size(); ++i) {
         if (i > 0) ns << "\r\n\r\n";
-        ns << notes[i].version << "\r\n" << notes[i].notes;
+        ns << notes[i].version << "\r\n" << NormalizeReleaseNotesForDisplay(notes[i].notes, notes[i].version);
     }
     info->notes = ns.str();
     if (info->notes.empty()) info->notes = "No release notes provided.";
