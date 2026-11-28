@@ -176,6 +176,53 @@ bool DirectoryExists(const std::wstring& path) {
     return (attrs != INVALID_FILE_ATTRIBUTES) && ((attrs & FILE_ATTRIBUTE_DIRECTORY) != 0);
 }
 
+std::wstring GetExeDirectoryW() {
+    wchar_t szPath[MAX_PATH] = { 0 };
+    if (!GetModuleFileNameW(NULL, szPath, MAX_PATH)) {
+        return L"";
+    }
+    wchar_t* lastSlash = wcsrchr(szPath, L'\\');
+    if (lastSlash) {
+        *lastSlash = L'\0';
+    }
+    return std::wstring(szPath);
+}
+
+std::wstring FindLocalOfficeDeploymentTool() {
+    const std::wstring exeDir = GetExeDirectoryW();
+    if (exeDir.empty()) return L"";
+
+    // Prefer a canonical name next to the exe, then any ODT installer in the same folder.
+    const std::wstring preferred[] = {
+        exeDir + L"\\OfficeDeploymentTool.exe",
+        exeDir + L"\\officedeploymenttool.exe"
+    };
+    for (const auto& p : preferred) {
+        const DWORD attrs = GetFileAttributesW(p.c_str());
+        if (attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+            return p;
+        }
+    }
+
+    const std::wstring pattern = exeDir + L"\\officedeploymenttool*.exe";
+    WIN32_FIND_DATAW fd = {};
+    HANDLE hFind = FindFirstFileW(pattern.c_str(), &fd);
+    if (hFind == INVALID_HANDLE_VALUE) {
+        return L"";
+    }
+
+    std::wstring found;
+    do {
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            continue;
+        }
+        found = exeDir + L"\\" + fd.cFileName;
+        break;
+    } while (FindNextFileW(hFind, &fd));
+    FindClose(hFind);
+    return found;
+}
+
 bool DetectClickToRunOffice(std::wstring& outLabel, bool& outIsOffice2024) {
     outLabel.clear();
     outIsOffice2024 = false;
@@ -312,21 +359,47 @@ bool PromptAndUninstallOffice(HWND hwndParent, const std::wstring& detectedLabel
 
     // Best-effort uninstall using Office Deployment Tool (ODT) with Remove All configuration.
     // This attempts to remove existing Office products before installing Office 2024.
-    const std::string uninstallScript = R"BAT(@echo off
+    const std::wstring localOdtPath = FindLocalOfficeDeploymentTool();
+    const std::string localOdtUtf8 = WideToUtf8(localOdtPath);
+
+    std::string uninstallScript = std::string(R"BAT(@echo off
 setlocal enabledelayedexpansion
 
 set OfficeToolURL=https://download.microsoft.com/download/2/7/A/27AF1BE6-DD20-4CB4-B154-EBAB8A7D4A7E/officedeploymenttool_17830-20162.exe
 set TempPath=%TEMP%\OfficeInstall
 set OfficeToolPath=%TempPath%\OfficeDeploymentTool.exe
 set UninstallConfig=%TempPath%\Uninstall-All.xml
+)BAT");
 
+    if (!localOdtUtf8.empty()) {
+        uninstallScript += "set \"LocalOfficeToolPath=";
+        uninstallScript += localOdtUtf8;
+        uninstallScript += "\"\r\n";
+    }
+
+    uninstallScript += R"BAT(
 if not exist "%TempPath%" mkdir "%TempPath%"
 
-echo Downloading Office Deployment Tool...
-curl -o "%OfficeToolPath%" "%OfficeToolURL%" -s --fail
-if errorlevel 1 (
-    echo ERROR: Failed to download Office Deployment Tool.
-    exit /b 1
+REM Get the Office Deployment Tool (prefer local copy next to CSCsecure.exe)
+if defined LocalOfficeToolPath (
+    if exist "%LocalOfficeToolPath%" (
+        echo Using local Office Deployment Tool...
+        copy /Y "%LocalOfficeToolPath%" "%OfficeToolPath%" >nul
+        if errorlevel 1 (
+            echo WARNING: Failed to copy local Office Deployment Tool. Falling back to download...
+            set LocalOfficeToolPath=
+        )
+    ) else (
+        set LocalOfficeToolPath=
+    )
+)
+if not exist "%OfficeToolPath%" (
+    echo Downloading Office Deployment Tool...
+    curl -o "%OfficeToolPath%" "%OfficeToolURL%" -s --fail
+    if errorlevel 1 (
+        echo ERROR: Failed to download Office Deployment Tool.
+        exit /b 1
+    )
 )
 
 echo Extracting Office Deployment Tool...
@@ -385,7 +458,11 @@ exit /b 0
 
 bool RunOffice2024InstallAction(HWND hwndParent) {
     // Embedded Office 2024 installation batch script.
-    const std::string kOffice2024BatchScript = R"BAT(@echo off
+    // Prefer a local Office Deployment Tool next to CSCsecure.exe (useful on shared/server folders).
+    const std::wstring localOdtPath = FindLocalOfficeDeploymentTool();
+    const std::string localOdtUtf8 = WideToUtf8(localOdtPath);
+
+    std::string kOffice2024BatchScript = std::string(R"BAT(@echo off
 setlocal enabledelayedexpansion
 
 REM Define URLs and paths
@@ -393,16 +470,38 @@ set OfficeToolURL=https://download.microsoft.com/download/2/7/A/27AF1BE6-DD20-4C
 set TempPath=%TEMP%\OfficeInstall
 set OfficeToolPath=%TempPath%\OfficeDeploymentTool.exe
 set Config64Bit=%TempPath%\Configuration-64bit.xml
+)BAT");
 
+    if (!localOdtUtf8.empty()) {
+        kOffice2024BatchScript += "set \"LocalOfficeToolPath=";
+        kOffice2024BatchScript += localOdtUtf8;
+        kOffice2024BatchScript += "\"\r\n";
+    }
+
+    kOffice2024BatchScript += R"BAT(
 REM Ensure the temp folder exists
 if not exist "%TempPath%" mkdir "%TempPath%"
 
-REM Download the Office Deployment Tool
-echo Downloading Office Deployment Tool...
-curl -o "%OfficeToolPath%" "%OfficeToolURL%" -s --fail
-if errorlevel 1 (
-    echo ERROR: Failed to download Office Deployment Tool.
-    exit /b 1
+REM Get the Office Deployment Tool (prefer local copy next to CSCsecure.exe)
+if defined LocalOfficeToolPath (
+    if exist "%LocalOfficeToolPath%" (
+        echo Using local Office Deployment Tool...
+        copy /Y "%LocalOfficeToolPath%" "%OfficeToolPath%" >nul
+        if errorlevel 1 (
+            echo WARNING: Failed to copy local Office Deployment Tool. Falling back to download...
+            set LocalOfficeToolPath=
+        )
+    ) else (
+        set LocalOfficeToolPath=
+    )
+)
+if not exist "%OfficeToolPath%" (
+    echo Downloading Office Deployment Tool...
+    curl -o "%OfficeToolPath%" "%OfficeToolURL%" -s --fail
+    if errorlevel 1 (
+        echo ERROR: Failed to download Office Deployment Tool.
+        exit /b 1
+    )
 )
 
 REM Extract the Office Deployment Tool
