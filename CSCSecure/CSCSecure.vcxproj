@@ -22,7 +22,7 @@
     <VCProjectVersion>18.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>
     <ProjectGuid>{230a0143-8e54-4044-a5ab-4a5779fa7337}</ProjectGuid>
-    <RootNamespace>ComtechTools</RootNamespace>
+    <RootNamespace>CSCSecure</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
     <ProjectName>CSCsecure</ProjectName>
   </PropertyGroup>
