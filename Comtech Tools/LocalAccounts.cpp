@@ -1,7 +1,10 @@
 #include "LocalAccounts.h"
+
 #include <lm.h>
 #include <string>
 #include <vector>
+
+#include <shellapi.h>
 
 #pragma comment(lib, "netapi32.lib")
 
@@ -14,6 +17,7 @@ std::string GetLocalUserAccountsInfo(int& outUserCount, bool& outAllDisabled, bo
     outAnyCannotChangePwd = false;
     outAnyLockedOut = false;
     std::vector<std::string> activeUsers;
+    int passwordNeverExpiresCount = 0;
 
     DWORD dwResume = 0;
     for (;;) {
@@ -37,20 +41,13 @@ std::string GetLocalUserAccountsInfo(int& outUserCount, bool& outAllDisabled, bo
             }
             if (pBuf[i].usri1_flags & UF_DONT_EXPIRE_PASSWD) {
                 outAllPasswordsExpire = false;
+                passwordNeverExpiresCount++;
             }
             if (pBuf[i].usri1_flags & UF_PASSWD_CANT_CHANGE) {
                 outAnyCannotChangePwd = true;
             }
             if (pBuf[i].usri1_flags & UF_LOCKOUT) {
                 outAnyLockedOut = true;
-            }
-
-            PUSER_INFO_4 pInfo4 = NULL;
-            if (NetUserGetInfo(NULL, wUserName.c_str(), 4, (LPBYTE*)&pInfo4) == NERR_Success && pInfo4 != NULL) {
-                if (pInfo4->usri4_password_expired != 0) {
-                    outAnyMustChangeAtLogon = true;
-                }
-                NetApiBufferFree(pInfo4);
             }
         }
 
@@ -60,23 +57,29 @@ std::string GetLocalUserAccountsInfo(int& outUserCount, bool& outAllDisabled, bo
         }
     }
 
-    if (outUserCount == 0) return "No local accounts found";
+    if (outUserCount == 0) return "No local accounts";
 
     std::string baseMsg;
     if (outAllDisabled) {
-        baseMsg = "Local accounts disabled";
+        baseMsg = "Accounts disabled";
     }
     else if (activeUsers.size() == 1) {
         baseMsg = activeUsers[0] + " active";
     }
     else {
-        baseMsg = "Multiple local accounts active";
+        baseMsg = "Multiple accounts active";
     }
 
     std::vector<std::string> issues;
-    if (!outAllPasswordsExpire) issues.push_back("Pwd never expires");
-    if (outAnyMustChangeAtLogon) issues.push_back("Must change pwd");
-    if (outAnyCannotChangePwd) issues.push_back("Can't change pwd");
+    if (passwordNeverExpiresCount > 0) {
+        if (passwordNeverExpiresCount == 1) {
+            issues.push_back("1 pwd never expires");
+        }
+        else {
+            issues.push_back(std::to_string(passwordNeverExpiresCount) + " pwds never expire");
+        }
+    }
+    if (outAnyCannotChangePwd) issues.push_back("Pwd can't change");
     if (outAnyLockedOut) issues.push_back("Locked out");
 
     if (outAllDisabled && !issues.empty()) {
@@ -111,6 +114,8 @@ std::string GetLocalUserAccountsInfo(int& outUserCount, bool& outAllDisabled, bo
     return baseMsg;
 }
 
+ 
+
 void ConfigureLocalUsers(bool disableAccounts) {
     DWORD dwResume = 0;
     for (;;) {
@@ -128,24 +133,16 @@ void ConfigureLocalUsers(bool disableAccounts) {
 
             USER_INFO_1008 ui1008;
             ui1008.usri1008_flags = pBuf[i].usri1_flags;
-            // Unset: must-change-at-logon flag bit (if present), cannot-change, password-never-expires, and lockout
-            ui1008.usri1008_flags &= ~(UF_PASSWORD_EXPIRED | UF_PASSWD_CANT_CHANGE | UF_DONT_EXPIRE_PASSWD | UF_LOCKOUT);
+            // Unset "Password never expires", "User cannot change password", and lockout
+            ui1008.usri1008_flags &= ~(UF_PASSWD_CANT_CHANGE | UF_DONT_EXPIRE_PASSWD | UF_LOCKOUT);
             if (disableAccounts) {
                 ui1008.usri1008_flags |= UF_ACCOUNTDISABLE;
             }
             else {
                 ui1008.usri1008_flags &= ~UF_ACCOUNTDISABLE;
             }
-            NetUserSetInfo(NULL, wUserName.c_str(), 1008, (LPBYTE)&ui1008, &dwParmErr);
 
-            PUSER_INFO_4 pInfo4 = NULL;
-            if (NetUserGetInfo(NULL, wUserName.c_str(), 4, (LPBYTE*)&pInfo4) == NERR_Success && pInfo4 != NULL) {
-                if (pInfo4->usri4_password_expired != 0) {
-                    pInfo4->usri4_password_expired = 0;
-                    NetUserSetInfo(NULL, wUserName.c_str(), 4, (LPBYTE)pInfo4, &dwParmErr);
-                }
-                NetApiBufferFree(pInfo4);
-            }
+            NetUserSetInfo(NULL, wUserName.c_str(), 1008, (LPBYTE)&ui1008, &dwParmErr);
         }
 
         NetApiBufferFree(pBuf);

@@ -22,8 +22,7 @@
 #include "ProgressBar.h"
 #include "Refresh.h"
 #include "SecureAllHandler.h"
-
-#include "Sidebar.h"
+#include "AppUpdate.h"
 
 #include <windows.h>
 #include <commctrl.h>
@@ -69,8 +68,31 @@ static const int kLeftInfoBarTop = 20;
 static const int kLeftInfoBarHeight = 76;
 static const int kLeftHeaderOffset = 86;
 
+static const int kControlCols = 2;
+static const int kBoxLeft = 20;
+static const int kBoxWidth = 191;
+static const int kBoxGap = 8;
+static const int kBoxHeight = 68;
+static const int kControlRowHeight = kBoxHeight + kBoxGap;
+
+static RECT GetControlBoxRect(size_t index) {
+    int col = static_cast<int>(index % kControlCols);
+    int row = static_cast<int>(index / kControlCols);
+    int left = kBoxLeft + col * (kBoxWidth + kBoxGap);
+    int top = 55 + kLeftHeaderOffset + row * kControlRowHeight;
+    return { left, top, left + kBoxWidth, top + kBoxHeight };
+}
+
+static RECT GetControlButtonRect(size_t index) {
+    RECT box = GetControlBoxRect(index);
+    return { box.left + 8, box.bottom - 32, box.right - 8, box.bottom - 6 };
+}
+
 static int g_hoveredInfoCell = -1;
 static bool g_trackingInfoHover = false;
+
+static HFONT g_hFontControlName = NULL;
+static HFONT g_hFontControlInfo = NULL;
 
 HWND g_hChkSelectAll = NULL;
 HWND g_hMainWnd = NULL;
@@ -170,7 +192,7 @@ static void GetSystemIdentityInfo(std::string& host, std::string& osName, std::s
 }
 
 static RECT GetSystemInfoCardRect() {
-    return RECT{ 20, kLeftInfoBarTop, 465, kLeftInfoBarTop + kLeftInfoBarHeight };
+    return RECT{ 20, kLeftInfoBarTop, 410, kLeftInfoBarTop + kLeftInfoBarHeight };
 }
 
 static void GetSystemInfoCellRects(RECT outRects[4]) {
@@ -255,7 +277,7 @@ static void DrawSystemInfoTopBar(HDC hdc, int left, int right) {
         { cellRects[3], L'\xE946', "Version:", osVer.empty() ? "N/A" : osVer }
     };
 
-    HFONT hInfoFont = CreateFontA(17, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, ANSI_CHARSET,
+    HFONT hInfoFont = CreateFontA(15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, ANSI_CHARSET,
         OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, "Segoe UI");
     HFONT hOldFont = (HFONT)SelectObject(hdc, hInfoFont ? hInfoFont : g_hFontSub);
     for (int i = 0; i < 4; ++i) {
@@ -308,10 +330,9 @@ void UpdateControlLiveInfo(SecurityControl* pCtrl, const std::string& infoText, 
         }
     }
 
-    if (g_hMainWnd && IsWindow(g_hMainWnd)) {
-        int startY = 55 + kLeftHeaderOffset + (static_cast<int>(ctrlIndex) * 38);
-        RECT rcRow = { 48, startY + 18, 330, startY + 36 };
-        InvalidateRect(g_hMainWnd, &rcRow, FALSE);
+    if (g_hMainWnd && IsWindow(g_hMainWnd) && ctrlIndex != static_cast<size_t>(-1)) {
+        RECT box = GetControlBoxRect(ctrlIndex);
+        InvalidateRect(g_hMainWnd, &box, FALSE);
     }
 }
 
@@ -453,7 +474,7 @@ void InitializeControls() {
          if (ctrl.statusLabel == "Applying...") return;
 
          bool active = IsBluetoothEnabled();
-         ctrl.liveInfo = active ? "Bluetooth is currently enabled." : "Bluetooth adapter is securely disabled.";
+         ctrl.liveInfo = active ? "Bluetooth enabled." : "Bluetooth disabled.";
          ctrl.statusLabel = active ? "Warning" : "Secured";
          ctrl.state = active ? 1 : 2;
          ctrl.actionLabel = active ? "Disable" : "Enable";
@@ -476,7 +497,7 @@ void InitializeControls() {
                 if (ctrl.statusLabel == "Applying...") return;
 
                 bool active = IsWifiAdapterEnabled();
-                ctrl.liveInfo = active ? "Wi-Fi is currently enabled." : "Wi-Fi adapter is securely disabled.";
+                ctrl.liveInfo = active ? "Wi-Fi enabled." : "Wi-Fi disabled.";
                 ctrl.statusLabel = active ? "Warning" : "Secured";
                 ctrl.state = active ? 1 : 2;
                 ctrl.actionLabel = active ? "Disable" : "Enable";
@@ -502,7 +523,7 @@ void InitializeControls() {
                 if (ctrl.statusLabel == "Applying...") return;
 
                 bool smbHardened = IsSMBv1Disabled();
-                ctrl.liveInfo = smbHardened ? "SMBv1 protocol is securely disabled." : "SMBv1 protocol is currently enabled.";
+                ctrl.liveInfo = smbHardened ? "SMBv1 disabled." : "SMBv1 enabled.";
                 ctrl.statusLabel = smbHardened ? "Secured" : "Warning";
                 ctrl.state = smbHardened ? 2 : 1;
                 ctrl.actionLabel = smbHardened ? "Inspect" : "Secure";
@@ -555,18 +576,18 @@ void InitializeControls() {
 
         if (hasShared || !spoolerSecure) {
             if (hasShared) {
-                if (sharedPrinters.size() == 1) ctrl.liveInfo = "Printer shared: " + sharedPrinters[0];
-                else ctrl.liveInfo = "Multiple (" + std::to_string(sharedPrinters.size()) + ") shared printers detected.";
+                if (sharedPrinters.size() == 1) ctrl.liveInfo = "Shared: " + sharedPrinters[0];
+                else ctrl.liveInfo = std::to_string(sharedPrinters.size()) + " printers shared.";
             }
             else {
-                ctrl.liveInfo = "Spooler remote RPC connections are allowed.";
+                ctrl.liveInfo = "Remote printer RPC allowed.";
             }
             ctrl.statusLabel = "Warning";
             ctrl.state = 1;
             ctrl.actionLabel = "Secure";
         }
         else {
-            ctrl.liveInfo = "No shares & RPC client connections blocked.";
+            ctrl.liveInfo = "No shares; RPC blocked.";
             ctrl.statusLabel = "Secured";
             ctrl.state = 2;
             ctrl.actionLabel = "Inspect";
@@ -613,14 +634,14 @@ else {
                 if (start != std::string::npos) token = token.substr(start);
                 if (!token.empty()) sharedFolders.push_back(token);
             }
-            if (sharedFolders.size() == 1) ctrl.liveInfo = "Folder shared: " + sharedFolders[0];
-            else ctrl.liveInfo = "Multiple (" + std::to_string(sharedFolders.size()) + ") shared network folders detected.";
+            if (sharedFolders.size() == 1) ctrl.liveInfo = "Shared: " + sharedFolders[0];
+            else ctrl.liveInfo = std::to_string(sharedFolders.size()) + " folders shared.";
             ctrl.statusLabel = "Warning";
             ctrl.state = 1;
             ctrl.actionLabel = "Secure";
         }
         else {
-            ctrl.liveInfo = "No shared network folders detected.";
+            ctrl.liveInfo = "No shared folders.";
             ctrl.statusLabel = "Secured";
             ctrl.state = 2;
             ctrl.actionLabel = "";
@@ -650,7 +671,7 @@ else {
         if (ctrl.statusLabel == "Applying...") return;
 
         bool sslTlsHardened = IsSslTlsHardened();
-        ctrl.liveInfo = sslTlsHardened ? "Best practice IIS Crypto settings applied." : "Unsecured TLS/SSL ciphers are active.";
+        ctrl.liveInfo = sslTlsHardened ? "Secure TLS settings applied." : "Insecure TLS ciphers active.";
         ctrl.statusLabel = sslTlsHardened ? "Secured" : "Warning";
         ctrl.state = sslTlsHardened ? 2 : 1;
         ctrl.actionLabel = sslTlsHardened ? "Inspect" : "Secure";
@@ -685,7 +706,7 @@ else {
         if (ctrl.statusLabel == "Applying...") return;
 
         bool locked = IsBrowserAccountLocked();
-        ctrl.liveInfo = locked ? "Browser sign-in is securely disabled." : "Browser sign-in is currently allowed.";
+        ctrl.liveInfo = locked ? "Sign-in disabled." : "Sign-in allowed.";
         ctrl.statusLabel = locked ? "Secured" : "Warning";
         ctrl.state = locked ? 2 : 1;
         ctrl.actionLabel = locked ? "Unlock" : "Lock";
@@ -708,26 +729,26 @@ else {
 },
 // 8. Browser Passwords
 {
-    "Browser Password Lock & Removal", "Auditing...", "Auditing...", "Lock", L'\xE890', NULL, NULL, true, 2, false,
+    "Browser Password Lock", "Auditing...", "Auditing...", "Lock", L'\xE890', NULL, NULL, true, 2, false,
     [](SecurityControl& ctrl) {
         if (ctrl.statusLabel == "Applying...") return;
 
         bool locked = IsBrowserPasswordLocked();
         bool exist = AreBrowserCredentialsPresent();
         if (locked && !exist) {
-            ctrl.liveInfo = "Policy locked and local password vaults are empty.";
+            ctrl.liveInfo = "Locked; no saved passwords.";
             ctrl.statusLabel = "Secured";
             ctrl.state = 2;
             ctrl.actionLabel = "Unlock";
         }
         else if (locked && exist) {
-            ctrl.liveInfo = "Policy locked, but passwords STILL exist on disk!";
+            ctrl.liveInfo = "Locked; passwords still on disk.";
             ctrl.statusLabel = "Warning";
             ctrl.state = 1;
             ctrl.actionLabel = "Purge";
         }
         else {
-            ctrl.liveInfo = "Password saving allowed and data may exist.";
+            ctrl.liveInfo = "Saving allowed; data may exist.";
             ctrl.statusLabel = "Warning";
             ctrl.state = 1;
             ctrl.actionLabel = "Lock";
@@ -735,7 +756,7 @@ else {
     },
     [](bool secure) {
         SecurityControl* pCtrl = nullptr;
-    for (auto& c : g_controls) { if (c.name == "Browser Password Lock & Removal") { pCtrl = &c; break; } }
+    for (auto& c : g_controls) { if (c.name == "Browser Password Lock") { pCtrl = &c; break; } }
     if (!pCtrl) return;
 
     UpdateControlLiveInfo(pCtrl, "Updating password security policies...");
@@ -759,7 +780,7 @@ else {
         bool allDisabled = true, allExpire = true;
         bool anyMustChange = false, anyCannotChange = false, anyLockedOut = false;
         ctrl.liveInfo = GetLocalUserAccountsInfo(userCount, allDisabled, allExpire, anyMustChange, anyCannotChange, anyLockedOut);
-        if ((userCount > 0 && !allDisabled) || !allExpire || anyMustChange || anyCannotChange || anyLockedOut) {
+        if ((userCount > 0 && !allDisabled) || !allExpire || anyCannotChange || anyLockedOut) {
             ctrl.statusLabel = "Warning";
             ctrl.state = 1;
             ctrl.actionLabel = "Secure";
@@ -798,7 +819,7 @@ else {
         if (ctrl.statusLabel == "Applying...") return;
 
         bool hardened = IsNetworkSecPoliciesHardened();
-        ctrl.liveInfo = hardened ? "NTLMv2 & SMB Signing strictly enforced." : "Legacy NTLM or unsigned SMB allowed.";
+        ctrl.liveInfo = hardened ? "NTLMv2 & SMB signing on." : "Legacy NTLM/SMB allowed.";
         ctrl.statusLabel = hardened ? "Secured" : "Warning";
         ctrl.state = hardened ? 2 : 1;
         ctrl.actionLabel = hardened ? "Inspect" : "Secure";
@@ -839,20 +860,20 @@ else {
             std::string verStr(winrarVer.begin(), winrarVer.end());
             if (!latestVersion.empty() && verStr != "Installed" && IsVersionOlder(winrarVer, latestVersion)) {
                 std::string latestStr(latestVersion.begin(), latestVersion.end());
-                ctrl.liveInfo = "WinRAR v" + verStr + " (Latest: v" + latestStr + ")";
+                ctrl.liveInfo = "v" + verStr + " (latest v" + latestStr + ")";
                 ctrl.statusLabel = "Warning";
                 ctrl.state = 1;
                 ctrl.actionLabel = "Update";
             }
             else {
-                ctrl.liveInfo = (verStr == "Installed") ? "WinRAR is installed." : "WinRAR v" + verStr + " is installed.";
+                ctrl.liveInfo = (verStr == "Installed") ? "WinRAR installed." : "v" + verStr + " installed.";
                 ctrl.statusLabel = "Secured";
                 ctrl.state = 2;
                 ctrl.actionLabel = "Inspect";
             }
         }
         else {
-            ctrl.liveInfo = "WinRAR is not installed on this device.";
+            ctrl.liveInfo = "WinRAR not installed.";
             ctrl.statusLabel = "Secured";
             ctrl.state = 2;
             ctrl.actionLabel = "Install";
@@ -939,6 +960,13 @@ LRESULT CALLBACK HoverButtonProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPa
     switch (uMsg) {
     case WM_ERASEBKGND:
         return 1;
+    case WM_SETCURSOR:
+        if (g_isExecuting) {
+            SetCursor(LoadCursor(NULL, IDC_WAIT));
+        } else {
+            SetCursor(LoadCursor(NULL, IsWindowEnabled(hWnd) ? IDC_HAND : IDC_ARROW));
+        }
+        return TRUE;
     case WM_MOUSEMOVE:
         if (!GetPropA(hWnd, "Hovered")) {
             SetPropA(hWnd, "Hovered", (HANDLE)1);
@@ -950,9 +978,9 @@ LRESULT CALLBACK HoverButtonProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPa
                 size_t rowIdx = (ctlId - ID_HARD_BASE) / 10;
                 if (rowIdx < g_controls.size()) {
                     g_controls[rowIdx].isHovered = true;
-
-                    int startY = 55 + kLeftHeaderOffset + (static_cast<int>(rowIdx) * 38);
-                    RECT rcIconArea = { 15, startY, 48, startY + 38 };
+                    RECT box = GetControlBoxRect(rowIdx);
+                    HWND hParent = GetParent(hWnd);
+                    if (hParent) InvalidateRect(hParent, &box, FALSE);
                     InvalidateRect(hWnd, NULL, TRUE);
                 }
             }
@@ -965,9 +993,9 @@ LRESULT CALLBACK HoverButtonProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPa
             size_t rowIdx = (ctlId - ID_HARD_BASE) / 10;
             if (rowIdx < g_controls.size()) {
                 g_controls[rowIdx].isHovered = false;
-
-                int startY = 55 + kLeftHeaderOffset + (static_cast<int>(rowIdx) * 38);
-                RECT rcIconArea = { 15, startY, 48, startY + 38 };
+                RECT box = GetControlBoxRect(rowIdx);
+                HWND hParent = GetParent(hWnd);
+                if (hParent) InvalidateRect(hParent, &box, FALSE);
                 InvalidateRect(hWnd, NULL, TRUE);
             }
         }
@@ -983,33 +1011,30 @@ LRESULT CALLBACK HoverButtonProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPa
 }
 
 void LayoutMainControls(HWND hwnd) {
-    int startY = 55 + kLeftHeaderOffset;
-    int rowHeight = 38;
-
     for (size_t i = 0; i < g_controls.size(); i++) {
+        RECT box = GetControlBoxRect(i);
         if (g_controls[i].hChkBox && IsWindow(g_controls[i].hChkBox)) {
-            MoveWindow(g_controls[i].hChkBox, 5, startY + 8, 15, 15, TRUE);
+            MoveWindow(g_controls[i].hChkBox, box.left + 4, box.top + 4, 15, 15, TRUE);
         }
         if (g_controls[i].hBtnAction && IsWindow(g_controls[i].hBtnAction)) {
-            MoveWindow(g_controls[i].hBtnAction, 370, startY + 5, 90, 28, TRUE);
+            RECT btn = GetControlButtonRect(i);
+            MoveWindow(g_controls[i].hBtnAction, btn.left, btn.top, btn.right - btn.left, btn.bottom - btn.top, TRUE);
         }
-        startY += rowHeight;
     }
 
     if (g_hBtnRefresh && IsWindow(g_hBtnRefresh)) {
-        MoveWindow(g_hBtnRefresh, 440, 20 + kLeftHeaderOffset, 24, 24, TRUE);
+        MoveWindow(g_hBtnRefresh, 386, 20 + kLeftHeaderOffset, 24, 24, TRUE);
     }
 
     LayoutSidebarControls(hwnd);
 }
 
 void ResizeToFitControls(HWND hwnd) {
-    int startY = 55 + kLeftHeaderOffset;
-    int rowHeight = 38;
     int bottomPadding = 40;
 
     // 1. Calculate height needed based on security control rows
-    int controlsHeight = startY + (static_cast<int>(g_controls.size()) * rowHeight) + bottomPadding;
+    int controlRows = (static_cast<int>(g_controls.size()) + kControlCols - 1) / kControlCols;
+    int controlsHeight = 55 + kLeftHeaderOffset + (controlRows * kControlRowHeight) + bottomPadding;
 
     // 2. Calculate height needed based on sidebar elements
     int sidebarStartY = 20;
@@ -1026,7 +1051,7 @@ void ResizeToFitControls(HWND hwnd) {
     int clientHeight = (controlsHeight > sidebarContentHeight) ? controlsHeight : sidebarContentHeight;
 
     // Set window size (Main control panel width + Sidebar width + margins)
-    RECT rc = { 0, 0, 690, clientHeight };
+    RECT rc = { 0, 0, 635, clientHeight };
     AdjustWindowRect(&rc, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, FALSE);
 
     SetWindowPos(hwnd, NULL, 0, 0, rc.right - rc.left, rc.bottom - rc.top, SWP_NOMOVE | SWP_NOZORDER);
@@ -1126,7 +1151,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 
             // Trigger progress bar smooth animation & repaint top header
             SetTimer(hwnd, TIMER_PROGRESS_ANIM, 16, NULL);
-            RECT rcProgressRegion = { 20, 12 + kLeftHeaderOffset, 440, 48 + kLeftHeaderOffset };
+            RECT rcProgressRegion = { 20, 12 + kLeftHeaderOffset, 386, 48 + kLeftHeaderOffset };
             InvalidateRect(hwnd, &rcProgressRegion, FALSE);
 
             // Calculate and invalidate the full row rectangle on the main window
@@ -1138,9 +1163,10 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
                 }
             }
 
-            int startY = 55 + kLeftHeaderOffset + (static_cast<int>(ctrlIndex) * 38);
-            RECT rcRow = { 10, startY, 475, startY + 38 };
-            InvalidateRect(hwnd, &rcRow, FALSE);
+            if (ctrlIndex != static_cast<size_t>(-1)) {
+                RECT box = GetControlBoxRect(ctrlIndex);
+                InvalidateRect(hwnd, &box, FALSE);
+            }
             SaveOrUpdateControlCSV();
         }
         return 0;
@@ -1157,7 +1183,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
                 KillTimer(hwnd, TIMER_PROGRESS_ANIM);
             }
 
-            RECT rcProgressRegion = { 20, 12 + kLeftHeaderOffset, 440, 48 + kLeftHeaderOffset };
+            RECT rcProgressRegion = { 20, 12 + kLeftHeaderOffset, 386, 48 + kLeftHeaderOffset };
             InvalidateRect(hwnd, &rcProgressRegion, FALSE);
         }
         return 0;
@@ -1188,29 +1214,33 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
         g_hFontSub = CreateFontA(14, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, ANSI_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, "Segoe UI");
         g_hFontBold = CreateFontA(16, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, ANSI_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, "Segoe UI");
         g_hFontIcon = CreateFontA(15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, "Segoe MDL2 Assets");
+        g_hFontControlName = CreateFontA(13, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, ANSI_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, "Segoe UI");
+        g_hFontControlInfo = CreateFontA(12, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, ANSI_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, "Segoe UI");
 
         CreateSidebarControls(hwnd);
 
-        int startY = 55 + kLeftHeaderOffset;
-        int rowHeight = 38;
-
         for (size_t i = 0; i < g_controls.size(); i++) {
+            RECT box = GetControlBoxRect(i);
+            RECT btn = GetControlButtonRect(i);
+
             g_controls[i].hChkBox = CreateWindowA("BUTTON", "",
                 WS_CHILD | BS_CHECKBOX,
-                5, startY + 8, 15, 15,
+                box.left + 4, box.top + 4, 15, 15,
                 hwnd, (HMENU)(UINT_PTR)(ID_CHK_BASE + i), NULL, NULL);
 
             g_controls[i].hBtnAction = CreateWindowA("BUTTON", g_controls[i].actionLabel.c_str(),
                 WS_VISIBLE | WS_CHILD | BS_OWNERDRAW,
-                370, startY + 5, 90, 28,
+                btn.left, btn.top, btn.right - btn.left, btn.bottom - btn.top,
                 hwnd, (HMENU)(UINT_PTR)(ID_HARD_BASE + i * 10 + 1), NULL, NULL);
 
             SetWindowSubclass(g_controls[i].hBtnAction, HoverButtonProc, 0, 0);
-            startY += rowHeight;
         }
         PerformAuditAndHighlight();
+        StartAutoUpdateCheck(hwnd);
         break;
     }
+    case WM_APP_UPDATE_RESULT:
+        return HandleAppUpdateMessage(hwnd, uMsg, wParam, lParam);
     case WM_PAINT: {
         PAINTSTRUCT ps;
         HDC hdcWindow = BeginPaint(hwnd, &ps);
@@ -1238,14 +1268,14 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
         int cornerRadius = 16;
         int cardBottom = height - 10;
 
-        RoundRect(hdc, 10, 10, 475, cardBottom, cornerRadius, cornerRadius);
-        RoundRect(hdc, 480, 10, width - 10, cardBottom, cornerRadius, cornerRadius);
+        RoundRect(hdc, 10, 10, 420, cardBottom, cornerRadius, cornerRadius);
+        RoundRect(hdc, 425, 10, width - 10, cardBottom, cornerRadius, cornerRadius);
 
         SelectObject(hdc, hOldBrush);
         SelectObject(hdc, hOldPen);
         DeleteObject(hPanelSurfaceBrush);
 
-        DrawSystemInfoTopBar(hdc, 20, 465);
+        DrawSystemInfoTopBar(hdc, 20, 410);
 
         const char* titleText = "System Controls";
         SelectObject(hdc, g_hFontBold);
@@ -1265,7 +1295,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
             ? static_cast<int>(std::round((g_animatedSecureCount * 100.0f) / static_cast<float>(g_totalControls)))
             : 0;
 
-        const int refreshLeft = 440;
+        const int refreshLeft = 386;
         const int percentAreaRight = refreshLeft - 4;
         const int percentAreaLeft = percentAreaRight - 44; // reserved for "100%"
         int trackLeft = rcTitle.right + 12;
@@ -1289,46 +1319,46 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
         RECT rcProgText = { percentAreaLeft, headerTextTop, percentAreaRight, headerTextBottom };
         DrawTextA(hdc, progText, -1, &rcProgText, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
 
-        int startY = 55 + kLeftHeaderOffset;
-        int rowHeight = 38;
-
         for (size_t i = 0; i < g_controls.size(); i++) {
             int savedDC = SaveDC(hdc);
 
+            RECT box = GetControlBoxRect(i);
             bool isRowActive = g_controls[i].isHovered;
 
-            if (isRowActive) {
-                HBRUSH hGlowBrush = CreateSolidBrush(RGB(30, 58, 138));
-                HPEN hGlowPen = CreatePen(PS_SOLID, 1, RGB(59, 130, 246));
-                HPEN hOldPen = (HPEN)SelectObject(hdc, hGlowPen);
-                HBRUSH hOldBrush = (HBRUSH)SelectObject(hdc, hGlowBrush);
+            COLORREF boxBg = isRowActive ? RGB(23, 32, 51) : RGB(15, 23, 42);
+            COLORREF boxBorder = isRowActive ? RGB(59, 130, 246) : RGB(45, 55, 75);
+            HBRUSH hBoxBrush = CreateSolidBrush(boxBg);
+            HPEN hBoxPen = CreatePen(PS_SOLID, 1, boxBorder);
+            HPEN hOldPen = (HPEN)SelectObject(hdc, hBoxPen);
+            HBRUSH hOldBrush = (HBRUSH)SelectObject(hdc, hBoxBrush);
+            RoundRect(hdc, box.left, box.top, box.right, box.bottom, 10, 10);
+            SelectObject(hdc, hOldPen);
+            SelectObject(hdc, hOldBrush);
+            DeleteObject(hBoxPen);
+            DeleteObject(hBoxBrush);
 
-                RoundRect(hdc, 18, startY + 5, 44, startY + 31, 6, 6);
-
-                SelectObject(hdc, hOldPen);
-                SelectObject(hdc, hOldBrush);
-                DeleteObject(hGlowPen);
-                DeleteObject(hGlowBrush);
-            }
+            int contentLeft = box.left + 8;
+            int contentRight = box.right - 8;
 
             COLORREF iconColor = isRowActive ? RGB(96, 165, 250) : RGB(148, 163, 184);
-
             HFONT hOldFont = (HFONT)SelectObject(hdc, g_hFontIcon);
             SetTextColor(hdc, iconColor);
-            RECT rcIcon = { 18, startY + 5, 44, startY + 31 };
+            RECT rcIcon = { contentLeft, box.top + 5, contentLeft + 22, box.top + 27 };
             DrawTextW(hdc, &g_controls[i].iconGlyph, 1, &rcIcon, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
-            SelectObject(hdc, g_hFontBold);
+            int textLeft = contentLeft + 26;
+            SelectObject(hdc, g_hFontControlName ? g_hFontControlName : g_hFontBold);
             SetTextColor(hdc, isRowActive ? RGB(255, 255, 255) : COLOR_TEXT_WHITE);
-            RECT rcName = { 48, startY + 2, 330, startY + 20 };
-            DrawTextA(hdc, g_controls[i].name.c_str(), -1, &rcName, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+            RECT rcName = { textLeft, box.top + 4, contentRight, box.top + 20 };
+            DrawTextA(hdc, g_controls[i].name.c_str(), -1, &rcName, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
 
-            SelectObject(hdc, g_hFontSub);
+            SelectObject(hdc, g_hFontControlInfo ? g_hFontControlInfo : g_hFontSub);
             SetTextColor(hdc, RGB(148, 163, 184));
-            RECT rcInfo = { 48, startY + 18, 330, startY + 36 };
+            RECT rcInfo = { textLeft, box.top + 19, contentRight, box.top + 35 };
             DrawTextA(hdc, g_controls[i].liveInfo.c_str(), -1, &rcInfo, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+
+            SelectObject(hdc, hOldFont);
             RestoreDC(hdc, savedDC);
-            startY += rowHeight;
         }
 
         BitBlt(hdcWindow, 0, 0, width, height, hdc, 0, 0, SRCCOPY);
@@ -1553,6 +1583,8 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
         return TRUE;
     }
     case WM_DESTROY:
+        if (g_hFontControlName) { DeleteObject(g_hFontControlName); g_hFontControlName = NULL; }
+        if (g_hFontControlInfo) { DeleteObject(g_hFontControlInfo); g_hFontControlInfo = NULL; }
         PostQuitMessage(0);
         return 0;
     }

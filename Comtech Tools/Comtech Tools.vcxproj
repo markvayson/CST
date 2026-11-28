@@ -171,6 +171,7 @@
     <ClInclude Include="IISCrypto.h" />
     <ClInclude Include="WindowsVersion.h" />
     <ClInclude Include="Inventory.h" />
+    <ClInclude Include="maintenance.h" />
     <ClInclude Include="LocalAccounts.h" />
     <ClInclude Include="Logger.h" />
     <ClInclude Include="MsOfficeUtils.h" />
@@ -191,6 +192,7 @@
     <ClInclude Include="version.h" />
     <ClInclude Include="WifiAdapter.h" />
     <ClInclude Include="WinRARUtils.h" />
+    <ClInclude Include="AppUpdate.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="office2024.cpp" />
@@ -202,6 +204,7 @@
     <ClCompile Include="IISCrypto.cpp" />
     <ClCompile Include="WindowsVersion.cpp" />
     <ClCompile Include="Inventory.cpp" />
+    <ClCompile Include="maintenance.cpp" />
     <ClCompile Include="LocalAccounts.cpp" />
     <ClCompile Include="Logger.cpp" />
     <ClCompile Include="MsOfficeUtils.cpp" />
@@ -218,6 +221,7 @@
     <ClCompile Include="ui.cpp" />
     <ClCompile Include="WifiAdapter.cpp" />
     <ClCompile Include="WinRARUtils.cpp" />
+    <ClCompile Include="AppUpdate.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="CSCsecure.rc" />
