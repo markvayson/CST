@@ -87,12 +87,12 @@ LRESULT CALLBACK NoticeWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
 void ShowDarkNoticeDialog(HWND hParent, const char* title, const char* msg) {
     g_noticeMsg = msg;
 
-    WNDCLASS wc = { 0 };
+    WNDCLASSA wc = { 0 };
     wc.lpfnWndProc = NoticeWndProc;
     wc.hInstance = GetModuleHandle(NULL);
     wc.lpszClassName = "DarkNoticeDialog";
     wc.hbrBackground = g_hBrushBg;
-    RegisterClass(&wc);
+    RegisterClassA(&wc);
 
     HWND hNoticeWnd = CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_DLGMODALFRAME,
         "DarkNoticeDialog", title,
@@ -186,12 +186,12 @@ LRESULT CALLBACK RestartWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 bool ShowDarkRestartDialog(HWND hParent) {
     g_restartNowResult = false;
 
-    WNDCLASS wc = { 0 };
+    WNDCLASSA wc = { 0 };
     wc.lpfnWndProc = RestartWndProc;
     wc.hInstance = GetModuleHandle(NULL);
     wc.lpszClassName = "DarkRestartDialog";
     wc.hbrBackground = g_hBrushBg;
-    RegisterClass(&wc);
+    RegisterClassA(&wc);
 
     HWND hRestart = CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_DLGMODALFRAME,
         "DarkRestartDialog", "Restart Required",
@@ -338,12 +338,12 @@ bool ShowDarkConfirmDialog(HWND hParent, const char* title, const char* msg) {
     int totalWindowWidth = windowRc.right - windowRc.left;
     int totalWindowHeight = windowRc.bottom - windowRc.top;
 
-    WNDCLASS wc = { 0 };
+    WNDCLASSA wc = { 0 };
     wc.lpfnWndProc = ConfirmWndProc;
     wc.hInstance = GetModuleHandle(NULL);
     wc.lpszClassName = "DarkConfirmDialog";
     wc.hbrBackground = g_hBrushBg;
-    RegisterClass(&wc);
+    RegisterClassA(&wc);
 
     HWND hConfirm = CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_DLGMODALFRAME,
         "DarkConfirmDialog", title,
@@ -439,12 +439,12 @@ LRESULT CALLBACK MessageWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 void ShowDarkMessageDialog(HWND hParent, const char* title, const char* msg) {
     g_messageMsg = msg; 
 
-        WNDCLASS wc = { 0 }; 
+        WNDCLASSA wc = { 0 }; 
         wc.lpfnWndProc = MessageWndProc; 
         wc.hInstance = GetModuleHandle(NULL); 
         wc.lpszClassName = "DarkMessageDialog"; 
         wc.hbrBackground = g_hBrushBg; 
-        RegisterClass(&wc); 
+        RegisterClassA(&wc); 
 
         // Expanded window dimensions: 340x200
         HWND hMsgWnd = CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_DLGMODALFRAME, 
@@ -616,12 +616,12 @@ bool ShowDarkPasswordDialog(HWND hParent, const char* msg) {
     g_passMsg = msg; 
         g_passResult = false; 
 
-        WNDCLASS wc = { 0 }; 
+        WNDCLASSA wc = { 0 }; 
         wc.lpfnWndProc = PasswordWndProc; 
         wc.hInstance = GetModuleHandle(NULL); 
         wc.lpszClassName = "DarkPasswordDialog"; 
         wc.hbrBackground = g_hBrushBg; 
-        RegisterClass(&wc); 
+        RegisterClassA(&wc); 
 
         // Made the dialog slightly taller (190px) to accommodate the text box
         HWND hPassWnd = CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_DLGMODALFRAME, 

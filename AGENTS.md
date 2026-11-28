@@ -81,5 +81,5 @@ The app checks `https://comtech.ae/tools/data/tools_data.json`. After releasing,
 - If a workflow run needs rerun after retagging, delete/re-push the tag or rerun from GitHub Actions.
 
 ### 8. Local update testing
-- For testing update detection locally, temporarily set `CSCSecure/version.h` to an older version, rebuild, then use **Check for Updates** or delete `%LOCALAPPDATA%\CSCsecure\update_state.json`.
+- For testing update detection locally, temporarily set `CSCSecure/version.h` to an older version, rebuild, then open **App Settings** and click **Check for Updates**, or delete `%LOCALAPPDATA%\CSCsecure\update_state.json`.
 - Revert `version.h` before committing/releasing.

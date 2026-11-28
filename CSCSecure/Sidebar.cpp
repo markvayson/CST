@@ -45,7 +45,7 @@ static HWND g_hBtnWinFeatures = NULL;
 static HWND g_hBtnOffice2024 = NULL;
 static HWND g_hBtnLargeFiles = NULL;
 static HWND g_hBtnEventLogs = NULL;
-static HWND g_hBtnCheckUpdates = NULL;
+static HWND g_hBtnAppSettings = NULL;
 static HWND g_hBtnRestart = NULL;
 
 // Helper function to get local IP address
@@ -124,8 +124,8 @@ bool HandleSidebarCommand(HWND hwnd, int wmId) {
         ShowEventLogManagerDialog(hwnd);
         return true;
 
-    case ID_BTN_CHECK_UPDATES:
-        StartManualUpdateCheck(hwnd);
+    case ID_BTN_APP_SETTINGS:
+        ShowAppSettingsDialog(hwnd);
         return true;
 
     case ID_BTN_RESTART:
@@ -209,9 +209,9 @@ void CreateSidebarControls(HWND hwndParent) {
         sidebarX, sidebarStartY + (btnHeight + spacing) * 7, btnWidth, btnHeight, hwndParent, (HMENU)(UINT_PTR)IDM_EVENT_LOGS, NULL, NULL);
     SetWindowSubclass(g_hBtnEventLogs, SidebarBtnSubclassProc, 1, 0);
 
-    g_hBtnCheckUpdates = CreateWindowA("BUTTON", "Check for Updates", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW,
-        sidebarX, 0, btnWidth, btnHeight, hwndParent, (HMENU)(UINT_PTR)ID_BTN_CHECK_UPDATES, NULL, NULL);
-    SetWindowSubclass(g_hBtnCheckUpdates, SidebarBtnSubclassProc, 1, 0);
+    g_hBtnAppSettings = CreateWindowA("BUTTON", "App Settings", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW,
+        sidebarX, 0, btnWidth, btnHeight, hwndParent, (HMENU)(UINT_PTR)ID_BTN_APP_SETTINGS, NULL, NULL);
+    SetWindowSubclass(g_hBtnAppSettings, SidebarBtnSubclassProc, 1, 0);
 
     g_hBtnRestart = CreateWindowA("BUTTON", "Restart Device", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW,
         sidebarX, 0, btnWidth, btnHeight, hwndParent, (HMENU)(UINT_PTR)ID_BTN_RESTART, NULL, NULL);
@@ -241,8 +241,8 @@ void LayoutSidebarControls(HWND hwndParent) {
 
     int bottomMargin = 20;
     int restartY = rcClient.bottom - btnHeight - bottomMargin;
-    int checkUpdatesY = restartY - btnHeight - spacing;
-    if (g_hBtnCheckUpdates) MoveWindow(g_hBtnCheckUpdates, sidebarX, checkUpdatesY, btnWidth, btnHeight, TRUE);
+    int appSettingsY = restartY - btnHeight - spacing;
+    if (g_hBtnAppSettings) MoveWindow(g_hBtnAppSettings, sidebarX, appSettingsY, btnWidth, btnHeight, TRUE);
     if (g_hBtnRestart) MoveWindow(g_hBtnRestart, sidebarX, restartY, btnWidth, btnHeight, TRUE);
 }
 
@@ -255,7 +255,7 @@ bool IsSidebarButton(UINT ctlId) {
         ctlId == IDM_OFFICE2024 ||
         ctlId == IDM_LARGE_FILES ||
         ctlId == IDM_EVENT_LOGS ||
-        ctlId == ID_BTN_CHECK_UPDATES ||
+        ctlId == ID_BTN_APP_SETTINGS ||
         ctlId == ID_BTN_RESTART);
 }
 
@@ -343,7 +343,7 @@ void DrawSidebarButton(LPDRAWITEMSTRUCT pdis) {
     else if (ctlId == IDM_LARGE_FILES) icon = L'\xE7B8';   // Hard Drive
     else if (ctlId == IDM_EVENT_LOGS) icon = L'\xE9F9';    // Event/Report icon
     else if (ctlId == ID_SIDEBAR_IPINFO) icon = L'\xE839';
-    else if (ctlId == ID_BTN_CHECK_UPDATES) icon = L'\xE896';
+    else if (ctlId == ID_BTN_APP_SETTINGS) icon = L'\xE713'; // Settings gear
     else if (ctlId == ID_BTN_RESTART) icon = L'\xE7E8';
 
     SetTextColor(hdc, textColor);

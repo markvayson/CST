@@ -1045,7 +1045,7 @@ void ResizeToFitControls(HWND hwnd) {
     int sidebarContentHeight = sidebarStartY
         + (numTopSidebarButtons * (btnHeight + spacing))
         + spacing
-        + (2 * btnHeight + spacing) /* Check for Updates + Restart */ + 20 /* bottom margin */ + bottomPadding;
+        + (2 * btnHeight + spacing) /* App Settings + Restart */ + 20 /* bottom margin */ + bottomPadding;
 
     // Use the maximum required height between the main list and sidebar
     int clientHeight = (controlsHeight > sidebarContentHeight) ? controlsHeight : sidebarContentHeight;

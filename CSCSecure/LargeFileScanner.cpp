@@ -571,12 +571,9 @@ LRESULT CALLBACK DlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         int margin = 16;
         int contentW = cw - margin * 2;
 
-        CreateWindowA("STATIC", "Scan selected drives for files larger than 1 GB. Review before deleting.",
-            WS_VISIBLE | WS_CHILD, margin, 12, contentW, 24, hwnd, (HMENU)100, NULL, NULL);
-
         st->hList = CreateWindowExA(0, WC_LISTVIEWA, "",
             WS_VISIBLE | WS_CHILD | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
-            margin, 44, contentW, 314, hwnd, (HMENU)101, NULL, NULL);
+            margin, 12, contentW, 330, hwnd, (HMENU)101, NULL, NULL);
         ListView_SetExtendedListViewStyle(st->hList, LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES | LVS_EX_DOUBLEBUFFER);
         ListView_SetBkColor(st->hList, RGB(17, 24, 39));
         ListView_SetTextBkColor(st->hList, RGB(17, 24, 39));
@@ -599,8 +596,10 @@ LRESULT CALLBACK DlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         addCol(2, "Path", 590);
         AutosizeLastColumn(st->hList, 2);
 
+        CreateWindowA("STATIC", "Scan selected drives for files larger than 1 GB. Review before deleting.",
+            WS_VISIBLE | WS_CHILD | SS_LEFT, margin, 348, contentW, 20, hwnd, (HMENU)100, NULL, NULL);
         st->hStatus = CreateWindowA("STATIC", "Click Scan Drives to find files larger than 1 GB.",
-            WS_VISIBLE | WS_CHILD | SS_LEFT, margin, 366, contentW, 24, hwnd, (HMENU)102, NULL, NULL);
+            WS_VISIBLE | WS_CHILD | SS_LEFT, margin, 370, contentW, 20, hwnd, (HMENU)102, NULL, NULL);
 
         st->hBtnScan = CreateWindowA("BUTTON", "Scan Drives", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW,
             margin, 396, 110, 34, hwnd, (HMENU)201, NULL, NULL);

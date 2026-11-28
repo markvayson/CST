@@ -191,12 +191,12 @@ static bool AskInventoryDetails(HWND hParent, std::string& outDept, std::string&
     g_inputCancelled = false;
     hEditAssetOwner = NULL;
 
-    WNDCLASS wc = { 0 };
+    WNDCLASSA wc = { 0 };
     wc.lpfnWndProc = InputBoxProc;
     wc.hInstance = GetModuleHandle(NULL);
     wc.lpszClassName = "CustomInputDialog";
     wc.hbrBackground = g_hBrushBg;
-    RegisterClass(&wc);
+    RegisterClassA(&wc);
 
     HWND hInputWnd = CreateWindowExA(WS_EX_DLGMODALFRAME | WS_EX_TOPMOST,
         "CustomInputDialog", "Enter Inventory Details",
